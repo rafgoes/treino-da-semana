@@ -202,6 +202,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .notes strong { display: block; color: var(--ink); font-weight: 600; }
 .reset { align-self: flex-start; background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; font-size: .85rem; font-weight: 600; }
 
+.editing {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: var(--accent-soft); border: 1.5px solid var(--accent); border-radius: 12px; padding: 12px 14px;
+}
+.editing small { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); }
+.editing strong { display: block; font-size: 1.1rem; font-weight: 800; line-height: 1.2; }
+.editing button { flex: none; min-height: 44px; border: 0; border-radius: 999px; padding: 8px 16px; font-size: .88rem; font-weight: 700; background: var(--accent); color: var(--on-accent); }
+.foot-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.mark-all { border: 0; border-radius: 999px; padding: 9px 16px; min-height: 44px; font-size: .88rem; font-weight: 700; background: var(--ok); color: var(--on-accent); }
+.reset { min-height: 44px; }
+.cal .pick { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cal .pick:not(.ok) { box-shadow: inset 0 0 0 1px var(--line); }
+.cal .pick:active { transform: scale(.94); }
+.cal .pick.today { box-shadow: inset 0 0 0 2px var(--accent); }
+
 .rest { border-top: 1px solid var(--line); padding-top: 22px; font-family: var(--serif); font-size: 1.15rem; max-width: 34em; }
 .rest p { margin: 0 0 10px; }
 .rest .sub { font-family: var(--display); font-size: .9rem; color: var(--muted); }
@@ -286,6 +301,10 @@ dialog::backdrop { background: rgba(8, 8, 10, .62); }
   </section>
 
   <div class="pane" id="pane-treino">
+  <div class="editing" id="editing" role="status" hidden>
+    <div><small>Editando o treino de</small><strong id="editing-date"></strong></div>
+    <button type="button" id="editing-back">Voltar para hoje</button>
+  </div>
   <nav class="days" id="days" role="tablist" aria-label="Dias da semana"></nav>
 
   <section class="head" aria-live="polite">
@@ -305,7 +324,10 @@ dialog::backdrop { background: rgba(8, 8, 10, .62); }
 
   <footer class="foot" id="foot">
     <p class="notes" id="notes"></p>
-    <button class="reset" id="reset" type="button">Desmarcar tudo deste dia</button>
+    <div class="foot-btns">
+      <button class="mark-all" id="mark-all" type="button">Marcar tudo como feito</button>
+      <button class="reset" id="reset" type="button">Desmarcar tudo deste dia</button>
+    </div>
   </footer>
   </div>
 </div>
@@ -554,6 +576,16 @@ window.VID={
   try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { done = {}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} }
 
+  // Semana mostrada na aba Treino: a atual, ou outra aberta pelo calendário (modo edição).
+  var viewMonday = monday, editing = false;
+  function weekKey(m) { return 'treino-semana:' + m.getFullYear() + '-' + (m.getMonth() + 1) + '-' + m.getDate(); }
+  function loadWeek(m) {
+    viewMonday = m; KEY = weekKey(m);
+    try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { done = {}; }
+  }
+  function isThisWeek() { return viewMonday.getTime() === monday.getTime(); }
+  function viewDate(i) { return new Date(viewMonday.getFullYear(), viewMonday.getMonth(), viewMonday.getDate() + i); }
+
   var current = todayIdx;
   var $ = function (id) { return document.getElementById(id); };
   var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -572,7 +604,7 @@ window.VID={
     DAYS.forEach(function (d, i) {
       var b = el('button', 'day-btn'); b.type = 'button'; b.id = 'tab-' + d.id; b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', i === current ? 'true' : 'false');
-      if (i === todayIdx) b.classList.add('is-today');
+      if (i === todayIdx && isThisWeek()) b.classList.add('is-today');
       var c = doneCount(d);
       b.appendChild(el('span', '', d.short));
       if (d.ex.length && c === d.ex.length) {
@@ -580,9 +612,9 @@ window.VID={
         var ok = el('img', 'day-ok'); ok.src = src('certo', 'png'); ok.alt = 'concluído';
         b.appendChild(ok);
       } else {
-        b.appendChild(el('small', '', d.ex.length ? c + '/' + d.ex.length : (i === todayIdx ? 'hoje' : '—')));
+        b.appendChild(el('small', '', d.ex.length ? c + '/' + d.ex.length : (i === todayIdx && isThisWeek() ? 'hoje' : (editing ? String(viewDate(i).getDate()) : '—'))));
       }
-      if (i === todayIdx) b.title = 'Hoje';
+      if (i === todayIdx && isThisWeek()) b.title = 'Hoje';
       b.addEventListener('click', function () { current = i; render(); });
       nav.appendChild(b);
     });
@@ -599,6 +631,11 @@ window.VID={
   function render() {
     var d = DAYS[current];
     renderDays();
+    $('editing').hidden = !editing;
+    if (editing) {
+      var vd = viewDate(current);
+      $('editing-date').textContent = d.title.toLowerCase() + ', ' + vd.getDate() + ' de ' + MESES[vd.getMonth()].toLowerCase() + ' de ' + vd.getFullYear();
+    }
     $('day-title').textContent = d.title + (current === todayIdx ? '' : '');
     var f = $('day-focus'); f.textContent = '';
     f.appendChild(el('b', '', d.focus[0])); f.appendChild(document.createTextNode(' ' + d.focus[1]));
@@ -660,7 +697,7 @@ window.VID={
     if (cel.hidden) return;
     cel.hidden = true; cel.classList.remove('play');
     var to = nextDay; nextDay = -1;
-    if (to >= 0 && !$('pane-treino').hidden) goToDay(to);
+    if (to >= 0 && !editing && !$('pane-treino').hidden) goToDay(to);
   }
 
   /* Passa para outro dia deslizando: o dia atual sai pela esquerda e o seguinte entra pela direita */
@@ -684,6 +721,14 @@ window.VID={
   }
   cel.addEventListener('click', hideCelebrate);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !cel.hidden) hideCelebrate(); });
+
+  $('mark-all').addEventListener('click', function () {
+    var d = DAYS[current];
+    var wasComplete = doneCount(d) === d.ex.length;
+    d.ex.forEach(function (_, i) { done[d.id + '-' + i] = 1; });
+    save(); render();
+    if (!wasComplete) celebrate(d);
+  });
 
   $('reset').addEventListener('click', function () {
     var d = DAYS[current];
@@ -740,10 +785,14 @@ window.VID={
       var n = 0;
       for (var d = 1; d <= dias; d++) {
         var dt = new Date(ano, mi, d), cls = [], ok = dayCompleted(dt);
+        var pick = isTrainingDay(dt) && dt >= FREQ_START && dt <= today0;
         if (!isTrainingDay(dt)) cls.push('we');
+        if (pick) cls.push('pick');
         if (ok) { cls.push('ok'); n++; }
         if (dt.getTime() === today0.getTime()) cls.push('today');
-        cells += '<span class="' + cls.join(' ') + '"' + (ok ? ' title="' + d + ' de ' + nome.toLowerCase() + ': treino concluído"' : '') + '>' +
+        cells += '<span class="' + cls.join(' ') + '"' +
+          (pick ? ' data-d="' + ano + '-' + mi + '-' + d + '" role="button" tabindex="0" aria-label="' + d + ' de ' + nome.toLowerCase() + (ok ? ', concluído' : '') + ': abrir treino"' : '') +
+          (ok ? ' title="' + d + ' de ' + nome.toLowerCase() + ': treino concluído"' : '') + '>' +
           (ok ? '<img src="' + okSrc + '" alt="' + d + ', concluído">' : d) + '</span>';
       }
       var cur = ano === y && mi === m;
@@ -754,7 +803,7 @@ window.VID={
     // Abre sempre no mês atual
     box.scrollLeft = box.children[CAR_BACK].offsetLeft - box.children[0].offsetLeft;
     syncCarousel();
-    $('freq-legend').textContent = 'O certo marca os dias em que todos os exercícios foram concluídos; o contorno vermelho é hoje. ' +
+    $('freq-legend').textContent = 'O certo marca os dias em que todos os exercícios foram concluídos; o contorno vermelho é hoje. Toque num dia de treino para abrir e marcar. ' +
       'A contagem começa em 1º de dezembro de 2026 e fica salva neste aparelho.';
   }
   function carIndex() {
@@ -779,6 +828,25 @@ window.VID={
   $('months').addEventListener('keydown', function (e) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); goMonth(-1); }
     if (e.key === 'ArrowRight') { e.preventDefault(); goMonth(1); }
+  });
+  // Tocar num dia de treino do calendário abre o treino daquele dia para marcar.
+  function openDate(dt) {
+    var di = (dt.getDay() + 6) % 7;
+    loadWeek(new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - di));
+    current = di; editing = true;
+    showView('treino'); render();
+    window.scrollTo(0, 0);
+  }
+  function pickFrom(e) {
+    var c = e.target.closest && e.target.closest('[data-d]');
+    if (!c) return;
+    var p = c.getAttribute('data-d').split('-');
+    openDate(new Date(+p[0], +p[1], +p[2]));
+  }
+  $('months').addEventListener('click', pickFrom);
+  $('months').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickFrom(e); } });
+  $('editing-back').addEventListener('click', function () {
+    editing = false; loadWeek(monday); current = todayIdx; render(); window.scrollTo(0, 0);
   });
   $('year-prev').addEventListener('click', function () { goMonth(-1); });
   $('year-next').addEventListener('click', function () { goMonth(1); });
