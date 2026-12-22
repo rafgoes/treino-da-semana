@@ -102,11 +102,22 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .month h3 small { color: var(--ok); font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; font-size: 1rem; font-variant-numeric: tabular-nums; }
 .cal b { color: var(--muted); font-size: .75rem; font-weight: 700; padding-bottom: 4px; }
-.cal span { height: clamp(38px, 11vw, 52px); display: grid; place-items: center; border-radius: 8px; }
-.cal .ok img { width: auto; height: 70%; }
+.cal span { position: relative; height: clamp(40px, 11vw, 52px); display: grid; place-items: center; }
+.cal span i { position: relative; font-style: normal; z-index: 1; }
 .cal .we { color: var(--muted); }
-.cal .ok { background: var(--ok-soft); }
-.cal .today { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 800; }
+/* Dia concluído: moldura fina com um certo pequeno no canto, sem cobrir o número */
+.cal .ok::before {
+  --w: min(50px, 116%); content: ""; position: absolute; z-index: 1; width: var(--w); height: var(--w);
+  left: calc(50% - var(--w) * 19 / 44); top: calc(50% - var(--w) * 23 / 44);
+  background: var(--ok); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 8H11a7 7 0 0 0-7 7v16a7 7 0 0 0 7 7h16a7 7 0 0 0 7-7V20'/%3E%3Cpath d='M26 12.5l4 4L40.5 5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M24 8H11a7 7 0 0 0-7 7v16a7 7 0 0 0 7 7h16a7 7 0 0 0 7-7V20'/%3E%3Cpath d='M26 12.5l4 4L40.5 5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.cal span i { z-index: 2; }
+/* Hoje: círculo cinza discreto com o número em negrito */
+.cal .today::after {
+  content: ""; position: absolute; z-index: 0; left: 50%; top: 50%; width: min(30px, 72%); aspect-ratio: 1; transform: translate(-50%, -50%);
+  border-radius: 50%; background: var(--line);
+}
+.cal .today i { font-weight: 800; }
 
 /* Dias */
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -213,9 +224,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mark-all { border: 0; border-radius: 999px; padding: 9px 16px; min-height: 44px; font-size: .88rem; font-weight: 700; background: var(--ok); color: var(--on-accent); }
 .reset { min-height: 44px; }
 .cal .pick { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.cal .pick:not(.ok) { box-shadow: inset 0 0 0 1px var(--line); }
 .cal .pick:active { transform: scale(.94); }
-.cal .pick.today { box-shadow: inset 0 0 0 2px var(--accent); }
 
 .rest { border-top: 1px solid var(--line); padding-top: 22px; font-family: var(--serif); font-size: 1.15rem; max-width: 34em; }
 .rest p { margin: 0 0 10px; }
@@ -793,7 +802,7 @@ window.VID={
         cells += '<span class="' + cls.join(' ') + '"' +
           (pick ? ' data-d="' + ano + '-' + mi + '-' + d + '" role="button" tabindex="0" aria-label="' + d + ' de ' + nome.toLowerCase() + (ok ? ', concluído' : '') + ': abrir treino"' : '') +
           (ok ? ' title="' + d + ' de ' + nome.toLowerCase() + ': treino concluído"' : '') + '>' +
-          (ok ? '<img src="' + okSrc + '" alt="' + d + ', concluído">' : d) + '</span>';
+          '<i>' + d + '</i></span>';
       }
       var cur = ano === y && mi === m;
       return '<div class="month' + (cur ? ' is-current' : '') + '" data-label="' + nome + ' de ' + ano + '"><h3>' + nome + ' de ' + ano +
@@ -803,7 +812,7 @@ window.VID={
     // Abre sempre no mês atual
     box.scrollLeft = box.children[CAR_BACK].offsetLeft - box.children[0].offsetLeft;
     syncCarousel();
-    $('freq-legend').textContent = 'O certo marca os dias em que todos os exercícios foram concluídos; o contorno vermelho é hoje. Toque num dia de treino para abrir e marcar. ' +
+    $('freq-legend').textContent = 'O certo marca os dias em que todos os exercícios foram concluídos; o círculo cinza é hoje. Toque num dia de treino para abrir e marcar. ' +
       'A contagem começa em 1º de dezembro de 2026 e fica salva neste aparelho.';
   }
   function carIndex() {
