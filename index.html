@@ -530,6 +530,26 @@ window.VID={
   var todayIdx = (now.getDay() + 6) % 7; // 0 = segunda
   var monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - todayIdx);
   var KEY = 'treino-semana:' + monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate();
+  // Ajuste único: marca como feitos os dias de treino de 1º a 22/12/2026 (pedido em 22/12/2026).
+  // Roda uma vez por aparelho; depois, desmarcar um dia continua valendo.
+  (function () {
+    var FLAG = 'treino-ajuste:dez2026-ate-22';
+    try {
+      if (localStorage.getItem(FLAG)) return;
+      var wk = {};
+      for (var dd = 1; dd <= 22; dd++) {
+        var dt = new Date(2026, 11, dd), di = (dt.getDay() + 6) % 7, day = DAYS[di];
+        if (!day.ex.length) continue;
+        var mo = new Date(2026, 11, dd - di);
+        var k = 'treino-semana:' + mo.getFullYear() + '-' + (mo.getMonth() + 1) + '-' + mo.getDate();
+        if (!wk[k]) wk[k] = JSON.parse(localStorage.getItem(k) || '{}') || {};
+        day.ex.forEach(function (_, i) { wk[k][day.id + '-' + i] = 1; });
+      }
+      for (var key in wk) localStorage.setItem(key, JSON.stringify(wk[key]));
+      localStorage.setItem(FLAG, '1');
+    } catch (e) {}
+  })();
+
   var done = {};
   try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { done = {}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} }
@@ -672,8 +692,8 @@ window.VID={
   });
 
   /* ---------- Frequência: calendário do ano com os dias de treino concluídos ---------- */
-  // Conta a partir da semana em que a frequência foi criada (segunda, 7/12/2026).
-  var FREQ_START = new Date(2026, 11, 7);
+  // Conta a partir de 1º/12/2026.
+  var FREQ_START = new Date(2026, 11, 1);
   var MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   var today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   var weekCache = {};
@@ -735,7 +755,7 @@ window.VID={
     box.scrollLeft = box.children[CAR_BACK].offsetLeft - box.children[0].offsetLeft;
     syncCarousel();
     $('freq-legend').textContent = 'O certo marca os dias em que todos os exercícios foram concluídos; o contorno vermelho é hoje. ' +
-      'A contagem começa em 7 de dezembro de 2026 e fica salva neste aparelho.';
+      'A contagem começa em 1º de dezembro de 2026 e fica salva neste aparelho.';
   }
   function carIndex() {
     var box = $('months'), step = box.children.length > 1 ? box.children[1].offsetLeft - box.children[0].offsetLeft : box.clientWidth;
